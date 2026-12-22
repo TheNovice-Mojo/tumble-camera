@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tumble camera</title>
+<meta name="description" content="An interactive 3D landing page for Tumble, a concept instant camera for young children that is made to be dropped.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--ink:#1c1150;--ground:#ffc21a;--body:#2b50f0;--accent:#ff6242;--g1:#ffb0cd;--g2:#63d392;--word:#ff6242;--title:"Bagel Fat One","Arial Rounded MT Bold",system-ui,sans-serif}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:0}
+body{margin:0;background:var(--ground);color:var(--ink);font:500 17px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip;transition:background-color .6s}
+h1,h2{font-family:var(--title);font-weight:400;line-height:1;margin:0;text-wrap:balance}
+h1{font-size:clamp(46px,7.4vw,104px)}
+h2{font-size:clamp(38px,5vw,68px)}
+p{margin:26px 0 0;max-width:42ch;text-wrap:pretty}
+a{color:inherit}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:0 26px;border:0;border-radius:26px;background:var(--ink);color:#fff;font-weight:700;text-decoration:none;cursor:pointer;transition:transform .15s}
+.btn:hover{transform:translateY(-2px)}
+.btn:active{transform:translateY(2px) scale(.98)}
+.quiet{background:none;color:inherit;padding:0 8px;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:5px}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:26px}
+.wrap{width:min(1240px,100%);margin-inline:auto;padding-inline:clamp(20px,4vw,48px)}
+
+header{position:absolute;inset:0 0 auto;z-index:3}
+header .wrap{display:flex;align-items:center;gap:8px 28px;padding-block:18px}
+.logo{font:400 30px/1 var(--title);text-decoration:none;margin-right:auto}
+header nav{display:flex;gap:26px;align-items:center}
+header nav a{text-decoration:none;font-weight:600;padding-block:10px}
+header nav a:hover{text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:2px}
+
+/* The canvas sits above the type, so the camera can pass in front of the words */
+.story{position:relative;touch-action:pan-y}
+.stage{position:sticky;top:0;height:100vh;height:100svh;margin-bottom:-100vh;margin-bottom:-100svh;overflow:hidden;z-index:2;pointer-events:none}
+.stage canvas{display:block;width:100%;height:100%}
+.story.over{cursor:grab}.story.held{cursor:grabbing;user-select:none;-webkit-user-select:none}
+#tag{position:absolute;left:0;top:0;background:#fff;border-radius:16px;padding:4px 14px;font-weight:700;font-size:15px;white-space:nowrap;opacity:0;transition:opacity .2s}
+#wait{position:absolute;right:24px;bottom:20px;margin:0;font-size:15px}
+.scene{position:relative;height:150vh;height:150svh;background:var(--ground);transition:background-color .6s}
+#drop{background:var(--g1)}#inside{background:var(--g2)}
+.scene+.scene::before,.band::before{content:"";position:absolute;left:0;right:0;bottom:calc(100% - 1px);height:6vw;background:inherit;border-radius:50% 50% 0 0/100% 100% 0 0}
+.pin{position:sticky;top:0;height:100vh;height:100svh;overflow:clip}
+.pin>.wrap{position:relative;height:100%;padding-block:clamp(76px,11vh,110px) clamp(28px,5vh,52px)}
+.pin h1,.pin h2{font-size:clamp(38px,4.6vw,68px)}
+.ends{display:flex;justify-content:space-between;align-items:flex-end;gap:24px}
+.ends>*{width:31%}
+.ends p{margin-top:16px}
+.word{position:absolute;left:0;right:0;text-align:center;font:400 28.8vw/.8 var(--title);color:var(--word);white-space:nowrap;transition:color .6s;user-select:none;-webkit-user-select:none}
+.word span{display:inline-block;transform-origin:50% 90%}
+#top .word{top:clamp(64px,9vh,96px)}
+#colours .word{top:clamp(56px,8vh,88px)}
+#colours h2{width:27%}
+.side{display:flex;align-items:center}
+.side .copy{width:40%}
+.spread{display:flex;flex-direction:column;justify-content:space-between}
+.spread>div{display:flex;justify-content:space-between;align-items:flex-start;gap:24px 48px}
+.spread>div:last-child{align-items:center}
+.spread p{margin:0}
+#chart{position:absolute;width:74px;background:#fff;border-radius:10px 10px 0 0;font-weight:700;font-size:15px}
+#chart i{position:absolute;right:0;height:3px;border-radius:2px 0 0 2px;background:var(--ink);translate:0 50%}
+#chart b{position:absolute;left:10px;translate:0 50%}
+#mark{position:absolute;left:44px;right:-14px;height:7px;border-radius:4px;background:var(--accent);translate:0 50%}
+
+.drop{margin-top:26px;max-width:380px}
+.drop label{display:flex;justify-content:space-between;font-weight:700}
+input[type=range]{appearance:none;-webkit-appearance:none;width:100%;height:44px;background:none;margin:0;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:12px;border-radius:6px;background:var(--ink)}
+input[type=range]::-moz-range-track{height:12px;border-radius:6px;background:var(--ink)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:34px;height:34px;margin-top:-11px;border-radius:50%;background:var(--accent);border:5px solid #fff}
+input[type=range]::-moz-range-thumb{width:26px;height:26px;border-radius:50%;background:var(--accent);border:5px solid #fff}
+.say{font-weight:600;min-height:1.6em}
+
+.parts{display:flex;flex-wrap:wrap;gap:8px;flex:1 1 60%}
+.parts button{min-height:44px;padding:0 18px;border-radius:22px;border:2px solid var(--ink);background:none;font-weight:600;cursor:pointer}
+.parts button:hover{background:#fff}
+.parts [aria-pressed=true],.parts [aria-pressed=true]:hover{background:var(--ink);color:#fff}
+#partText{flex:0 1 380px;min-height:4.7em}
+
+fieldset{border:0;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:14px;justify-content:flex-end}
+.way{position:relative;cursor:pointer;font-weight:700;text-align:center;font-size:16px}
+.way input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.way i{display:block;width:96px;height:80px;border-radius:26px;margin-bottom:8px;border:9px solid;transition:transform .2s}
+.way:hover i{transform:translateY(-4px)}
+.way input:checked+i{outline:4px solid var(--ink);outline-offset:4px}
+.way input:focus-visible+i{outline:4px dashed var(--ink);outline-offset:4px}
+
+.band{position:relative;z-index:3;transition:background-color .6s}
+#photos{background:var(--body);color:#fff;padding-block:clamp(72px,10vw,136px)}
+#photos{padding-bottom:calc(clamp(72px,8vw,120px) + 6vw)}
+#photos :focus-visible{outline-color:#fff}
+.app{display:grid;grid-template-columns:minmax(0,1fr) 340px minmax(0,1fr);gap:clamp(24px,4vw,64px);align-items:center}
+.big{background:#fff;color:var(--ink);padding:14px 14px 0;border-radius:6px;rotate:-5deg;width:min(100%,340px);justify-self:end;margin:0;transition:background .3s}
+.big img{display:block;width:100%;border-radius:3px}
+.big figcaption{font:400 20px/1.2 var(--title);padding:16px 4px 20px;text-align:center}
+.phone{background:var(--ink);border-radius:52px;padding:12px;width:340px;max-width:100%;justify-self:center}
+.screen{background:#fff;color:var(--ink);border-radius:41px;padding:22px 16px 18px;height:548px;display:flex;flex-direction:column;gap:14px}
+.screen h3{font:400 26px/1 var(--title);margin:0;padding-inline:4px}
+.screen small{font-size:14px;padding-inline:4px;margin-top:-8px}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.grid button{padding:0;border:0;border-radius:16px;overflow:hidden;cursor:pointer;aspect-ratio:1;background:none}
+.grid img{width:100%;height:100%;display:block;object-fit:cover}
+.grid [aria-pressed=true]{outline:4px solid var(--ink);outline-offset:2px}
+.screen :focus-visible{outline-color:var(--accent)!important}
+.screen b{padding-inline:4px;margin-top:4px}
+.frames{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.frames button{height:52px;border-radius:14px;border:2px solid #1c115033;cursor:pointer}
+.frames [aria-pressed=true]{border:4px solid var(--ink)}
+.screen .btn{margin-top:auto;width:100%}
+.f0{background:#fff}
+.f1{background:radial-gradient(circle,#ff6242 28%,#0000 30%) 0 0/22px 22px,#ffe08a}
+.f2{background:repeating-linear-gradient(45deg,#8fd0ff 0 11px,#fff 11px 22px)}
+.f3{background:conic-gradient(#ffb0cd 25%,#fff 0 50%,#ffb0cd 0 75%,#fff 0) 0 0/26px 26px}
+.big figcaption span{background:#fff;padding:3px 12px;border-radius:14px}
+
+#join{background:var(--accent);padding-block:clamp(72px,10vw,128px) 36px}
+.joinrow{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:32px 64px;align-items:end}
+form{display:flex;flex-wrap:wrap;gap:12px}
+form label{flex:1 0 100%;font-weight:700}
+form input{flex:1 1 220px;min-height:52px;border:0;border-radius:26px;padding:0 22px;background:#fff}
+form p{flex:1 0 100%;margin:0;min-height:1.6em;font-weight:600}
+footer{display:flex;flex-wrap:wrap;gap:8px 32px;justify-content:space-between;margin-top:clamp(64px,9vw,120px);font-size:15px}
+footer p{margin:0;max-width:none}
+
+@media(max-width:1020px) and (min-width:821px){.app{grid-template-columns:minmax(0,1fr) 340px}.big{display:none}.app .words{order:-1}}
+@media(max-width:820px){
+  header nav a:not(.keep){display:none}
+  .pin>.wrap{display:flex;flex-direction:column;justify-content:flex-end;align-items:stretch;padding-bottom:28px}
+  .ends{gap:0}.ends>*,.side .copy,#colours h2{width:100%}
+  .pin p{margin-top:12px}
+  .row,.drop{margin-top:16px}
+  .word{font-size:29.5vw}
+  #chart{width:62px}#chart b{left:7px}#mark{left:36px;right:0}
+  #top .word{top:76px}
+  #colours .word{top:44px}
+  .spread{gap:14px}
+  .spread>div{flex-direction:column;align-items:stretch;gap:12px}
+  .parts{flex:none}.spread .parts button{padding:0 14px}
+  #partText{flex:none;margin:0;min-height:4.7em}
+  fieldset{margin-top:18px;justify-content:flex-start}
+  .way i{width:84px;height:64px;border-radius:22px}
+  #wait{bottom:auto;top:76px}
+  .app,.joinrow{grid-template-columns:minmax(0,1fr)}
+  .app .words{order:-1}
+  .big{justify-self:center;width:min(72%,300px)}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body>
+<header><div class="wrap">
+  <a class="logo" href="#top">Tumble</a>
+  <nav aria-label="Main"><a href="#drop">Drop test</a><a href="#inside">Inside</a><a href="#colours">Colours</a><a href="#photos">Photos</a><a class="keep" href="#join">Join the waitlist</a></nav>
+</div></header>
+
+<main>
+<div class="story" id="story">
+  <div class="stage">
+    <canvas id="c" role="img" aria-label="A chunky toy instant camera in 3D. Drag it to turn it, click it to take a picture."></canvas>
+    <div id="tag" aria-hidden="true"></div>
+    <p id="wait" role="status">Loading the 3D camera</p>
+  </div>
+
+  <section class="scene" id="top"><div class="pin">
+    <div class="word" id="word" aria-hidden="true"><span>T</span><span>u</span><span>m</span><span>b</span><span>l</span><span>e</span></div>
+    <div class="wrap ends">
+      <h1>Made to be dropped</h1>
+      <div><p>An instant camera for ages three and up. One big button, sticker prints, and it bounces.</p>
+      <div class="row"><button class="btn" id="snap">Take a picture</button><a class="btn quiet" href="#drop">Drop it</a></div></div>
+    </div>
+  </div></section>
+
+  <section class="scene" id="drop"><div class="pin">
+    <div id="chart" aria-hidden="true"></div>
+    <div class="wrap side"><div class="copy">
+      <h2>Go on, drop it</h2>
+      <p>A thick rubber band runs all the way round, so whichever corner lands first is a soft one.</p>
+      <div class="drop">
+        <label for="height"><span>Lift the camera</span><output id="heightOut" for="height">1.0 m</output></label>
+        <input type="range" id="height" min="0.4" max="1.8" step="0.1" value="1">
+        <button class="btn" id="dropBtn">Let go</button>
+        <p class="say" id="dropSay" role="status">About as high as a kitchen table.</p>
+      </div>
+    </div></div>
+  </div></section>
+
+  <section class="scene" id="inside"><div class="pin"><div class="wrap spread">
+    <div><h2>Opens with a coin</h2><p>Six parts, no glue. When one wears out you replace that part and keep the camera.</p></div>
+    <div><div class="parts" id="parts" role="group" aria-label="Camera parts"></div><p id="partText" role="status"></p></div>
+  </div></div></section>
+
+  <section class="scene" id="colours"><div class="pin">
+    <div class="word" id="wayWord" aria-hidden="true">Pool</div>
+    <div class="wrap ends">
+      <h2>Easy to spot under a sofa</h2>
+      <fieldset id="ways" aria-label="Camera colour"></fieldset>
+    </div>
+  </div></section>
+</div>
+
+<section class="band" id="photos"><div class="wrap app">
+  <figure class="big f0" id="big"><img alt="" id="bigImg"><figcaption><span id="bigCap"></span></figcaption></figure>
+  <div class="phone"><div class="screen">
+    <h3>Today</h3><small>6 photos from Tumble</small>
+    <div class="grid" id="grid" role="group" aria-label="Photos"></div>
+    <b>Sticker frame</b>
+    <div class="frames" id="frames" role="group" aria-label="Sticker frame"></div>
+    <button class="btn" id="again">Print this one</button>
+  </div></div>
+  <div class="words">
+    <h2>They keep the sticker, you keep the photo</h2>
+    <p>Every picture is also saved to the app on your phone. Pick a frame and send a favourite back to the camera to print again.</p>
+    <p>There is no screen on the camera, no account for your child and no public feed.</p>
+  </div>
+</div></section>
+
+<section class="band" id="join"><div class="wrap">
+  <div class="joinrow">
+    <div><h2>Be first to drop one</h2><p>Leave your email and we'll write once, when Tumble is ready to order.</p></div>
+    <form id="form" novalidate><label for="email">Email address</label><input id="email" type="email" autocomplete="email" placeholder="you@example.com"><button class="btn">Join the waitlist</button><p id="formSay" role="status"></p></form>
+  </div>
+  <footer><p>Tumble is a concept project. Its specifications are design goals, not test results.</p><a href="#top">Back to the top</a></footer>
+</div></section>
+</main>
+
+<script type="module">
+const $=id=>document.getElementById(id);
+const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---------- Content ---------- */
+const svg=s=>'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 100 100">'+s+'</svg>');
+const photos=[
+ ['The dog, very close',`<rect width="100" height="100" fill="#8fd0ff"/><rect y="70" width="100" height="30" fill="#58b368"/><g transform="rotate(-9 50 60)"><path d="M18 34Q2 40 8 78Q22 82 28 52ZM82 34Q98 40 92 78Q78 82 72 52Z" fill="#7a4526"/><ellipse cx="50" cy="60" rx="35" ry="40" fill="#c98549"/><ellipse cx="50" cy="78" rx="23" ry="21" fill="#fbe6c8"/><circle cx="36" cy="50" r="5.5" fill="#1c1150"/><circle cx="64" cy="50" r="5.5" fill="#1c1150"/><circle cx="38" cy="48" r="1.8" fill="#fff"/><circle cx="66" cy="48" r="1.8" fill="#fff"/><ellipse cx="50" cy="69" rx="10" ry="7.5" fill="#1c1150"/><ellipse cx="47" cy="66" rx="3" ry="1.6" fill="#fff" opacity=".7"/><path d="M43 84Q50 88 57 84V96Q50 104 43 96Z" fill="#ff7a8a"/></g>`],
+ ['Most of a cake',`<rect width="100" height="100" fill="#ffb0cd"/><rect y="72" width="100" height="28" fill="#2b50f0"/><g transform="rotate(7 60 60)"><ellipse cx="60" cy="82" rx="48" ry="8" fill="#fff"/><path d="M22 46H98V80Q60 90 22 80Z" fill="#8a4a2b"/><path d="M22 60H98V66Q60 74 22 66Z" fill="#fff3d6"/><path d="M20 44Q60 32 100 44V54Q94 62 88 54Q82 66 74 55Q66 64 60 55Q52 68 46 55Q38 63 32 54Q26 62 20 54Z" fill="#fff"/><path d="M42 20h5v22h-5zM60 17h5v22h-5zM78 20h5v22h-5z" fill="#ff6242"/><path d="M44.500 8q6 7 0 12q-6-5 0-12M62.500 5q6 7 0 12q-6-5 0-12M80.500 8q6 7 0 12q-6-5 0-12" fill="#ffc21a"/></g>`],
+ ['A thumb',`<rect width="100" height="100" fill="#ffe08a"/><circle cx="22" cy="24" r="13" fill="#ff6242"/><rect y="66" width="100" height="34" fill="#58b368"/><path d="M8 66V46l12-10 12 10v20z" fill="#2b50f0"/><path d="M104 104H40Q26 70 44 46Q62 26 82 38Q100 48 104 70Z" fill="#e79a7c"/><path d="M50 58Q60 40 76 47Q84 54 76 64Q62 76 53 70Q48 66 50 58Z" fill="#fbd3c2"/>`],
+ ['New boots',`<rect width="100" height="100" fill="#8793a8"/><ellipse cx="50" cy="70" rx="46" ry="24" fill="#a9d6f5"/><ellipse cx="50" cy="70" rx="32" ry="15" fill="#d2ecfc"/><path d="M22 8H44V60Q46 78 30 80Q14 78 20 60ZM56 8H78V60Q86 78 70 80Q54 78 56 60Z" fill="#ffc21a"/><path d="M21 8h23v9H21zM56 8h23v9H56z" fill="#e39a00"/><path d="M19 66Q30 72 45 66Q45 80 30 81Q16 80 19 66ZM56 66Q70 72 81 66Q84 80 70 81Q55 80 56 66Z" fill="#e39a00"/><path d="M8 48l-5-8M92 46l5-9M88 88l7 6M12 90l-6 6" stroke="#fff" stroke-width="3" stroke-linecap="round"/>`],
+ ['Fish, asleep',`<rect width="100" height="100" fill="#1450a8"/><path d="M0 84Q25 74 50 84T100 82V100H0Z" fill="#ffe08a"/><path d="M14 86Q4 66 15 50Q22 36 14 22M26 88Q34 70 25 56" stroke="#3fbf7f" stroke-width="6" fill="none" stroke-linecap="round"/><path d="M76 50L98 34V68Z" fill="#ff6242"/><ellipse cx="58" cy="51" rx="28" ry="20" fill="#ff8a3c"/><path d="M58 31Q48 51 58 71Q70 70 68 51Q70 34 58 31Z" fill="#fff"/><path d="M36 46q4 4 8 0" stroke="#1c1150" stroke-width="2.500" fill="none" stroke-linecap="round"/><circle cx="24" cy="34" r="4" fill="#9cc9ff"/><circle cx="30" cy="20" r="6" fill="#9cc9ff"/>`],
+ ['The moon, or a lamp',`<rect width="100" height="100" fill="#2a1a6b"/><circle cx="58" cy="44" r="36" fill="#3d2a8c"/><circle cx="58" cy="44" r="25" fill="#fff3c4"/><circle cx="50" cy="38" r="5" fill="#f0d98c"/><circle cx="66" cy="50" r="7" fill="#f0d98c"/><circle cx="60" cy="30" r="3" fill="#f0d98c"/><path d="M0 100V78L22 60L44 78V100Z" fill="#120a3a"/><rect x="15" y="78" width="11" height="11" fill="#ffc21a"/><circle cx="14" cy="22" r="2" fill="#fff"/><circle cx="90" cy="84" r="2" fill="#fff"/><circle cx="26" cy="42" r="1.500" fill="#fff"/>`]
+].map(([name,s])=>({name,src:svg(s)}));
+
+const parts=[
+ ['Lens','Fixed focus from an arm’s length to the end of the garden. The outer ring is thick enough for a two-handed grab.'],
+ ['Front shell','One smooth piece with no seams to pinch fingers. Crayon wipes off.'],
+ ['Battery','Lifts out and charges on its own over USB-C, so the camera never has a cable hanging from it.'],
+ ['Paper','A cartridge of 30 sticker sheets that only fits one way round. The camera prints with heat, so there is no ink.'],
+ ['Bumper','Soft rubber, thicker at the corners. It also holds the button, the wrist strap and the slot your photo comes out of.'],
+ ['Back shell','Two coin slots hold the whole camera together. Turn them a quarter and it comes apart.']
+];
+const ways=[
+ {name:'Pool',ground:'#ffc21a',g1:'#ffb0cd',g2:'#63d392',word:'#ff6242',body:'#2b50f0',accent:'#ff6242',button:'#ffd23c'},
+ {name:'Jam',ground:'#ffb0cd',g1:'#7cc8ff',g2:'#63d392',word:'#fff6d6',body:'#d02929',accent:'#ffd02e',button:'#2b50f0'},
+ {name:'Frog',ground:'#c3b1ff',g1:'#ffc21a',g2:'#7cc8ff',word:'#7a4dff',body:'#107845',accent:'#ff8cc0',button:'#ffd23c'}
+];
+
+/* ---------- Interface ---------- */
+let way=0,part=0,photo=0,frame=0,drops=0,three=null;
+$('parts').innerHTML=parts.map(p=>`<button type="button">${p[0]}</button>`).join('');
+$('ways').innerHTML=ways.map((w,i)=>`<label class="way"><input type="radio" name="way" id="way${i}" ${i?'':'checked'}><i style="background:${w.body};border-color:${w.accent}"></i>${w.name}</label>`).join('');
+$('grid').innerHTML=photos.map(p=>`<button type="button"><img src="${p.src}" alt="${p.name}"></button>`).join('');
+$('frames').innerHTML=['Plain','Dots','Stripes','Checks'].map((n,i)=>`<button type="button" class="f${i}" aria-label="${n}"></button>`).join('');
+const press=(box,i)=>[...box.children].forEach((b,k)=>b.setAttribute('aria-pressed',k===i));
+const pick=(box,fn)=>{[...box.children].forEach((b,i)=>b.addEventListener('click',()=>{press(box,i);fn(i)}));press(box,0);fn(0)};
+pick($('parts'),i=>{part=i;$('partText').textContent=parts[i][1]});
+pick($('grid'),i=>{photo=i;$('bigImg').src=photos[i].src;$('bigImg').alt=photos[i].name;$('bigCap').textContent=photos[i].name});
+pick($('frames'),i=>{frame=i;$('big').className='big f'+i});
+ways.forEach((w,i)=>$('way'+i).addEventListener('change',()=>{
+  way=i;$('wayWord').textContent=w.name;for(const k of['ground','g1','g2','word','body','accent'])document.documentElement.style.setProperty('--'+k,w[k]);
+}));
+const heightName=h=>h<.7?'About as high as a toddler’s hand.':h<1.2?'About as high as a kitchen table.':h<1.6?'Off the top of the slide.':'Dropped from a grown-up’s shoulders.';
+$('height').addEventListener('input',e=>{$('heightOut').textContent=(+e.target.value).toFixed(1)+' m';$('dropSay').textContent=heightName(+e.target.value);$('mark').style.bottom=e.target.value*100/2+'%';three?.hold(+e.target.value)});
+$('chart').innerHTML=Array.from({length:19},(_,i)=>i/10).map(m=>`<i style="bottom:${m*50}%;width:${m*10%5?12:26}px"></i>${m&&m*10%5===0?`<b style="bottom:${m*50}%">${m}</b>`:''}`).join('')+'<div id="mark" style="bottom:50%"></div>';
+$('dropBtn').addEventListener('click',()=>{
+  drops++;three?.drop(+$('height').value);
+  $('dropSay').textContent=drops===1?'Dropped once. Still works.':`Dropped ${drops} times. Still works.`;
+});
+let next=0;
+$('snap').addEventListener('click',()=>three?.shoot(next++%photos.length));
+// Landing knocks the big letters into the air, nearest first
+const knock=power=>{if(calm)return;[...$('word').children].forEach((el,i)=>{const d=Math.abs(i-2.5),up=power*(9-d*1.6);
+  el.animate([{transform:'none',easing:'cubic-bezier(.2,.7,.4,1)'},{transform:`translateY(${-up}%) rotate(${(i-2.5)*power*2.2}deg)`,offset:.38,easing:'cubic-bezier(.6,0,.8,.4)'},{transform:'scale(1.04,.93)',offset:.78},{transform:'none'}],{duration:620,delay:d*55})})};
+$('again').addEventListener('click',()=>{
+  scrollTo({top:0,behavior:calm?'auto':'smooth'});
+  const k=photo,f=frame;setTimeout(()=>three?.shoot(k,f),calm?0:1000);
+});
+$('form').addEventListener('submit',e=>{
+  e.preventDefault();const f=$('email');
+  if(!/^\S+@\S+\.\S+$/.test(f.value)){$('formSay').textContent='Enter a full email address, like you@example.com.';f.focus();return}
+  f.value='';$('formSay').textContent='That works. This is a concept project, so your email was not sent or saved.';
+});
+
+/* ---------- 3D camera ---------- */
+async function start(){
+  const T=await import('three');
+  const {RoomEnvironment}=await import('three/addons/environments/RoomEnvironment.js');
+  const {toCreasedNormals}=await import('three/addons/utils/BufferGeometryUtils.js');
+  const canvas=$('c'),stage=canvas.parentElement;
+  const gl=new T.WebGLRenderer({canvas,antialias:true,alpha:true});
+  gl.setPixelRatio(Math.min(devicePixelRatio,2));
+  gl.toneMapping=T.NeutralToneMapping;
+  gl.shadowMap.enabled=true;gl.shadowMap.type=T.PCFSoftShadowMap;
+  const scene=new T.Scene(),cam=new T.PerspectiveCamera(30,1,.1,60);
+  cam.position.set(0,2.2,14);cam.lookAt(0,0,0);
+  const pm=new T.PMREMGenerator(gl);
+  scene.environment=pm.fromScene(new RoomEnvironment(),.04).texture;scene.environmentIntensity=.55;
+  const key=new T.DirectionalLight('#fff',2.3);key.position.set(-4,8,8);key.castShadow=true;
+  key.shadow.mapSize.set(2048,2048);Object.assign(key.shadow.camera,{left:-6,right:6,top:6,bottom:-6,near:1,far:30});key.shadow.normalBias=.04;key.shadow.radius=5;
+  const rim=new T.DirectionalLight('#fff',1.2);rim.position.set(6,3,-5);
+  scene.add(key,rim);
+
+  // One rounded, bevelled slab makes nearly every part; r = w/2 gives a disc.
+  // Repeated outline points tear the bevel, so near-duplicates are dropped.
+  const rr=(w,h,r)=>{const pts=[],n=20;
+    [[w/2-r,h/2-r],[r-w/2,h/2-r],[r-w/2,r-h/2],[w/2-r,r-h/2]].forEach(([x,y],k)=>{for(let i=0;i<=n;i++){const a=(k+i/n)*Math.PI/2;pts.push(new T.Vector2(x+r*Math.cos(a),y+r*Math.sin(a)))}});
+    return pts.filter((p,i)=>p.distanceTo(pts[(i+1)%pts.length])>1e-4)};
+  const slab=(w,h,d,r,b,mat,hole)=>{
+    const s=new T.Shape(rr(w-2*b,h-2*b,Math.max(.01,r-b)));
+    if(hole)s.holes.push(new T.Path(rr(w-2*hole,h-2*hole,r-hole*.6)));
+    let g=new T.ExtrudeGeometry(s,{depth:d-2*b,bevelSize:b,bevelThickness:b,bevelSegments:7,curveSegments:20});
+    g.translate(0,0,-(d-2*b)/2);g=toCreasedNormals(g,.7);
+    const m=new T.Mesh(g,mat);m.castShadow=m.receiveShadow=true;return m;
+  };
+  const at=(m,x,y,z)=>(m.position.set(x,y,z),m);
+  const plastic=c=>new T.MeshPhysicalMaterial({color:c,roughness:.32,clearcoat:.7,clearcoatRoughness:.18});
+  const M={body:plastic(ways[0].body),accent:new T.MeshStandardMaterial({color:ways[0].accent,roughness:.62}),button:plastic(ways[0].button),
+    white:plastic('#fff8ee'),dark:new T.MeshStandardMaterial({color:'#17102e',roughness:.45}),
+    glass:new T.MeshPhysicalMaterial({color:'#120b3a',roughness:.06,clearcoat:1,clearcoatRoughness:.02}),
+    metal:new T.MeshStandardMaterial({color:'#d9dbe6',roughness:.28,metalness:.9}),
+    lamp:new T.MeshStandardMaterial({color:'#fffdf2',roughness:.25,emissive:'#fff3cf',emissiveIntensity:.15})};
+
+  const toy=new T.Group(),G=parts.map(()=>new T.Group());toy.add(...G);scene.add(toy);
+  const [lens,front,battery,paper,bumper,back]=G;
+  const ball=(r,m,sz=1)=>{const o=new T.Mesh(new T.SphereGeometry(r,48,32),m);o.scale.z=sz;return o};
+
+  // Lens
+  const eye=new T.Group();
+  eye.add(at(slab(1.3,1.3,.16,.65,.06,M.dark),0,0,.3),at(ball(.54,M.glass,.5),0,0,.34));
+  const glint=new T.MeshBasicMaterial({color:'#fff'});
+  eye.add(at(ball(.1,glint,.3),-.19,.21,.56),at(ball(.045,glint,.3),.17,-.2,.57));
+  lens.add(slab(1.96,1.96,.56,.98,.16,M.white),at(slab(1.56,1.56,.12,.78,.05,M.button),0,0,.27),eye);
+  // Shells
+  front.add(slab(3.1,2.42,.82,.68,.26,M.body),at(slab(.74,.44,.2,.16,.06,M.white),1,.76,.4),at(slab(.56,.27,.1,.09,.03,M.lamp),1,.76,.5),
+    at(slab(.62,.44,.2,.16,.06,M.white),-1.02,.76,.4),at(slab(.4,.24,.1,.08,.03,M.glass),-1.02,.76,.5));
+  back.add(slab(3.1,2.42,.82,.68,.26,M.body));
+  // The name, moulded on the front
+  await document.fonts.load('80px "Bagel Fat One"').catch(()=>{});
+  const tex=(w,h,draw)=>{const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'));const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t};
+  const badge=new T.Mesh(new T.PlaneGeometry(.52,.195),new T.MeshStandardMaterial({transparent:true,roughness:.4,map:tex(512,192,x=>{x.font='150px "Bagel Fat One",sans-serif';x.fillStyle='#fff8ee';x.textAlign='center';x.textBaseline='middle';x.fillText('Tumble',256,100)})}));
+  front.add(at(badge,1.1,-.86,.414));
+  for(const x of[-1.05,1.05]){back.add(at(slab(.42,.42,.1,.21,.03,M.metal),x,-.6,-.42),at(slab(.3,.06,.06,.03,.01,M.dark),x,-.6,-.47))}
+  back.add(at(slab(.7,.5,.16,.18,.05,M.dark),-1.02,.7,-.42));
+  // Inner parts
+  battery.add(slab(2.5,1.8,.12,.4,.04,M.white),at(slab(1,1.4,.36,.2,.1,M.button),-.55,0,.2),at(slab(.4,.12,.05,.04,.015,M.dark),-.55,.3,.39),at(slab(.12,.4,.05,.04,.015,M.dark),-.55,.3,.39),
+    at(slab(.8,.8,.16,.4,.05,M.accent),.62,.3,.14),at(slab(.2,.2,.3,.1,.03,M.metal),.62,.3,.18),at(slab(.5,.5,.16,.25,.05,M.metal),.72,-.4,.14));
+  paper.add(slab(2.1,2,.32,.24,.08,M.accent),at(slab(1.7,1.6,.1,.06,.01,M.white),0,.05,.15));
+  // Bumper, button, slot, strap
+  bumper.add(slab(3.42,2.74,.5,.84,.19,M.accent,.34));
+  const slot=at(slab(1.7,.16,.06,.07,.02,M.dark),-.25,1.36,0);slot.rotation.x=-Math.PI/2;
+  const collar=at(slab(.78,.42,.14,.21,.05,M.white),1.0,1.36,0),btn=at(slab(.58,.36,.34,.18,.09,M.button),1.0,1.48,0);
+  collar.rotation.x=btn.rotation.x=-Math.PI/2;
+  const strap=new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3([[-1.62,.5,0],[-2.05,.52,.08],[-2.4,-.1,.25],[-2.42,-.95,.4],[-2.12,-1.18,.42],[-1.92,-.7,.3],[-1.88,0,.12],[-1.62,.22,0]].map(p=>new T.Vector3(...p))),90,.075,12),M.button);
+  strap.castShadow=true;bumper.add(slot,collar,btn,strap);
+
+  // Prints: a white card with the photo on it
+  const pics=await Promise.all(photos.map(async p=>{const im=new Image();im.src=p.src;await im.decode();
+    const c=document.createElement('canvas');c.width=c.height=512;c.getContext('2d').drawImage(im,0,0,512,512);
+    const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t}));
+  const card=()=>{const g=new T.Group(),img=new T.MeshBasicMaterial({map:pics[0]}),veil=new T.MeshBasicMaterial({color:'#efe6d6',transparent:true});
+    const sheet=slab(1.5,1.82,.03,.06,.008,new T.MeshStandardMaterial({color:'#fff',roughness:.6}));
+    const pl=new T.PlaneGeometry(1.28,1.28),rim=new T.MeshBasicMaterial({color:'#fff'});
+    g.add(sheet,at(new T.Mesh(new T.PlaneGeometry(1.46,1.78),rim),0,0,.0165),at(new T.Mesh(pl,img),0,.16,.02),at(new T.Mesh(pl,veil),0,.16,.024));g.visible=false;toy.add(g);return{g,img,rim,veil,t:0,on:false,fly:-1,dev:0}};
+  const cards=[card(),card()];let cur=0;
+  // The same four sticker frames as the app
+  const frames=[x=>{},x=>{x.fillStyle='#ffe08a';x.fillRect(0,0,300,364);x.fillStyle='#ff6242';for(let i=0;i<9;i++)for(let j=0;j<11;j++){x.beginPath();x.arc(i*36+8,j*36+4,9,0,7);x.fill()}},
+    x=>{x.strokeStyle='#8fd0ff';x.lineWidth=18;for(let i=-10;i<20;i++){x.beginPath();x.moveTo(i*50,370);x.lineTo(i*50+370,0);x.stroke()}},
+    x=>{x.fillStyle='#ffb0cd';for(let i=0;i<14;i++)for(let j=0;j<16;j++)if((i+j)%2)x.fillRect(i*24,j*24,24,24)}].map(f=>tex(300,364,x=>{x.fillStyle='#fff';x.fillRect(0,0,300,364);f(x)}));
+
+  // Soft floor shadow
+  const sc=document.createElement('canvas');sc.width=sc.height=128;const x2=sc.getContext('2d'),gr=x2.createRadialGradient(64,64,0,64,64,64);
+  gr.addColorStop(0,'rgba(28,17,80,.6)');gr.addColorStop(.45,'rgba(28,17,80,.28)');gr.addColorStop(1,'rgba(28,17,80,0)');x2.fillStyle=gr;x2.fillRect(0,0,128,128);
+  const blob=new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({map:new T.CanvasTexture(sc),transparent:true,depthWrite:false}));
+  blob.rotation.x=-Math.PI/2;scene.add(blob);
+
+  // Exact view size at the camera's focal plane
+  let W=1,H=1,stacked=false,pw=0,ph=0;
+  const viewH=2*Math.hypot(2.2,14)*Math.tan(Math.PI/12);
+  const size=()=>{const w=stage.clientWidth,h=stage.clientHeight;if(w===pw&&h===ph)return;pw=w;ph=h;gl.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();H=viewH;W=H*cam.aspect;stacked=innerWidth<=820;chart()};
+
+  // One pose per section. w and h are the space the pose needs, in toy units.
+  const secs=['top','drop','inside','colours'].map($);
+  // aw/ah: share of the window it may fill. ox/oy: where it sits. The camera rolls a full turn between chapters.
+  const tau=Math.PI*2;
+  const poses=[
+    {rx:.1,ry:-.3,rz:.05,ex:0,w:4.3,h:3.1,dy:0,ox:0,oy:-.2,aw:.35,ah:.56,may:.035},
+    {rx:.05,ry:.16,rz:-tau,ex:0,w:5.4,h:6.3,dy:-1.45,ox:.17,oy:-.02,aw:.5,ah:.86,may:.2,mx:-.07},
+    {rx:.2,ry:-.98,rz:-tau,ex:1,w:9,h:4.3,dy:0,ox:0,oy:.01,aw:.84,ah:.56,may:.14},
+    {rx:.1,ry:-.12,rz:-2*tau-.1,ex:0,w:4.3,h:3.1,dy:0,ox:.035,oy:-.17,aw:.34,ah:.54,may:.03}];
+  const pose=p=>{const s=Math.min((stacked?W*.94:W*p.aw)/p.w,(stacked?H*(p.ex?.44:.46):H*p.ah)/p.h,1.6);
+    return{...p,s,x:W*(stacked?p.mx||0:p.ox),y:H*(stacked?p.may:p.oy)+p.dy*s}};
+  // Whole numbers while a chapter is pinned, fractions while the next one slides in
+  const where=()=>{let q=0;secs.forEach((el,i)=>{const t=el.getBoundingClientRect().top/ph;if(i&&t<1)q=i-Math.max(0,t)});return q};
+  const LIFT=1.6;
+  const chart=()=>{const p=pose(poses[1]),u=ph/H,c=$('chart');c.style.height=2*LIFT*p.s*u+'px';
+    c.style.left=pw/2+(p.x+(stacked?2.05:2.35)*p.s)*u+'px';c.style.bottom=ph/2+(p.y-1.37*p.s)*u+'px'};
+  const lerp=T.MathUtils.lerp,smooth=T.MathUtils.smoothstep,ease=(k,dt)=>calm?1:1-Math.exp(-k*dt);
+
+  let clock=0;
+  // Motion state
+  const S={h:0,v:0,falling:false,hold:0,release:0,spin:0,goal:0,sq:0,sqv:0,yaw:0,pitch:0,mx:0,my:0,lx:0,ly:0,press:0,flash:0,drag:null};
+  const lifts=parts.map(()=>0),off=[2.9,1.55,.55,-.6,-1.75,-3],rest=[.98,.56,.4,-.42,0,-.56],anchor=[1,1.2,.9,1,1.55,1.2];
+  const shoot=(k,f=0)=>{
+    const old=cards[cur];if(old.on){old.on=false;old.fly=0}
+    cur=1-cur;const c=cards[cur];Object.assign(c,{t:0,on:true,fly:-1,dev:0});c.img.map=pics[k];c.rim.map=frames[f];c.rim.needsUpdate=true;c.g.rotation.set(0,0,0);
+    if(calm){c.t=c.dev=1}else{S.press=1;S.flash=1;S.sqv+=1.6}
+  };
+  const hold=m=>{for(const c of cards)c.on=false;if(!calm){S.hold=m*LIFT;S.release=0;S.falling=false;S.v=0}};
+  const drop=m=>{hold(m);if(calm)return;S.release=clock+(Math.abs(S.h-S.hold)>.25?.55:.01);S.goal+=tau*(Math.random()<.5?-1:1)};
+  three={shoot,drop,hold};
+
+  // Pointer: drag to turn, click the camera to take a picture
+  const ray=new T.Raycaster(),pt=new T.Vector2();
+  const hit=e=>{const r=canvas.getBoundingClientRect();pt.set((e.clientX-r.left)/r.width*2-1,1-(e.clientY-r.top)/r.height*2);ray.setFromCamera(pt,cam);return ray.intersectObject(toy,true).length>0};
+  const story=$('story'),control=e=>e.target.closest('a,button,input,label,.band,header');
+  addEventListener('pointermove',e=>{S.mx=e.clientX/innerWidth*2-1;S.my=e.clientY/innerHeight*2-1;
+    if(S.drag){S.yaw+=(e.clientX-S.drag.x)*.011;S.pitch=T.MathUtils.clamp(S.pitch+(e.clientY-S.drag.y)*.006,-.7,.7);S.drag.m+=Math.abs(e.clientX-S.drag.x)+Math.abs(e.clientY-S.drag.y);S.drag.x=e.clientX;S.drag.y=e.clientY}
+    else if(e.pointerType==='mouse')story.classList.toggle('over',!control(e)&&hit(e))});
+  story.addEventListener('pointerdown',e=>{if(e.button||control(e)||!hit(e))return;S.drag={x:e.clientX,y:e.clientY,m:0};story.classList.add('held');if(e.pointerType==='mouse')e.preventDefault()});
+  const letGo=e=>{const d=S.drag;S.drag=null;story.classList.remove('held');if(e.type==='pointerup'&&d&&d.m<6&&Math.round(where())!==2)shoot(next++%photos.length)};
+  addEventListener('pointerup',letGo);addEventListener('pointercancel',letGo);
+
+  const col=new T.Color(),v=new T.Vector3(),tag=$('tag');
+  let q=where(),last=performance.now();
+  let slow=0,seen=0,level=0;
+  const paint=now=>{
+    requestAnimationFrame(paint);
+    if($('story').getBoundingClientRect().bottom<0){last=now;return}
+    const dt=Math.min(.12,(now-last)/1000),steps=Math.ceil(dt/.017)||1,st=dt/steps;clock+=dt;size();
+    // Step quality down on devices that can't keep up
+    const ms=now-last;last=now;if(ms<200){seen++;if(ms>28)slow++;if(seen>=60){if(slow>36&&level<2){level++;if(level===1)gl.setPixelRatio(1);else{key.shadow.mapSize.set(512,512);key.shadow.map?.dispose();key.shadow.map=null}}seen=slow=0}}
+    const goal=where();q=calm?Math.round(goal):lerp(q,goal,ease(9,dt));
+    const i=Math.min(2,Math.floor(q)),f=smooth(q-i,.12,.88),a=pose(poses[i]),b=pose(poses[i+1]),P={};
+    for(const k of['x','y','s','rx','ry','rz','ex'])P[k]=lerp(a[k],b[k],f);
+
+    // Drop and bounce
+    if(S.hold&&(Math.abs(q-1)>.35||(S.release&&clock>=S.release))){S.hold=S.release=0;S.falling=true;S.v=0}
+    if(S.hold)S.h=lerp(S.h,S.hold,ease(11,dt));
+    for(let n=0;n<steps&&S.falling;n++){S.v-=22*st;S.h+=S.v*st;if(S.h<=0){S.h=0;if(q<.6&&S.v<-3)knock(Math.min(3,-S.v*.22));S.sqv+=Math.min(5,-S.v*.6);S.v*=-.52;if(S.v<.9){S.falling=false;S.v=0}}}
+    if(!S.hold)S.spin=lerp(S.spin,S.goal,ease(4.2,dt));
+    if(!calm)for(let n=0;n<steps;n++){S.sqv+=(-160*S.sq-11*S.sqv)*st;S.sq+=S.sqv*st}
+    // Turn back to the pose slowly once released
+    if(!S.drag){S.yaw-=Math.round(S.yaw/tau)*tau;S.yaw=lerp(S.yaw,0,ease(1.300,dt));S.pitch=lerp(S.pitch,0,ease(1.600,dt))}
+    if(!calm){S.lx=lerp(S.lx,S.mx,ease(5,dt));S.ly=lerp(S.ly,S.my,ease(5,dt))}
+    const bob=calm||S.falling||S.hold?0:Math.sin(clock*1.500)*.03;
+    toy.position.set(P.x,P.y+S.h*P.s+bob,0);
+    toy.scale.set(P.s*(1+S.sq*.4),P.s*(1-S.sq),P.s*(1+S.sq*.4));
+    toy.rotation.set(P.rx+S.pitch+S.ly*.08,P.ry+S.yaw+S.lx*.14,P.rz+S.spin);
+    blob.position.set(P.x,P.y-1.5*P.s,0);const wide=(4.600+P.ex*2.600)*P.s*(1+S.h*.12);
+    blob.scale.set(wide,wide*.62,1);blob.material.opacity=1/(1+S.h*1.100);
+
+    // Parts slide apart; the chosen one lifts out
+    G.forEach((g,k)=>{lifts[k]=lerp(lifts[k],part===k?1:0,ease(10,dt));g.position.z=rest[k]+off[k]*P.ex;g.position.y=(k?0:-.18)+lifts[k]*.55*P.ex});
+    eye.position.set(S.lx*.05,-S.ly*.05,0);
+    S.press=Math.max(0,S.press-dt*3.500);btn.position.y=1.48-Math.sin(S.press*Math.PI)*.12;
+    S.flash=Math.max(0,S.flash-dt*2.800);M.lamp.emissiveIntensity=.15+S.flash*3;
+
+    // Prints
+    for(const c of cards){
+      if(c.fly>=0){c.fly+=dt*1.300;c.g.position.set(-.25+c.fly*2.400,2.05+c.fly*5.500,c.fly*1.500);c.g.rotation.set(0,c.fly*3,-c.fly*1.800);if(c.fly>1)c.fly=-1,c.t=0;c.g.visible=c.fly>=0;continue}
+      c.t=T.MathUtils.clamp(c.t+(c.on?dt/1.300:-dt*5),0,1);if(c.t>=1)c.dev=Math.min(1,c.dev+dt/1.800);
+      const out=smooth(c.t,.1,1)*(1-smooth(P.ex,0,.3));
+      c.g.position.set(-.25,lerp(.2,2.05,out),0);c.veil.opacity=1-c.dev*.999;c.g.visible=out>.001;
+    }
+    const w=ways[way],e=ease(6,dt);for(const k of['body','accent','button'])M[k].color.lerp(col.set(w[k]),e);
+
+    // Name tag for the chosen part
+    if(P.ex>.9){v.set(0,anchor[part]+.12,0);G[part].localToWorld(v).project(cam);if(tag.textContent!==parts[part][0])tag.textContent=parts[part][0];
+      const tx=T.MathUtils.clamp((v.x+1)/2*pw,tag.offsetWidth/2+8,pw-tag.offsetWidth/2-8);
+      tag.style.transform=`translate(${tx}px,${(1-v.y)/2*ph}px) translate(-50%,-100%)`;tag.style.opacity=1}else tag.style.opacity=0;
+    gl.render(scene,cam);
+  };
+  size();$('wait').hidden=true;requestAnimationFrame(paint);
+
+  // Opening: it falls into view, then takes its first picture
+  if(calm||q>.3)shoot(next++);
+  else{S.h=5;S.falling=true;S.goal=Math.PI*2;setTimeout(()=>shoot(next++),1900)}
+}
+start().catch(e=>{console.error(e);$('wait').hidden=false;$('wait').textContent='The 3D camera couldn’t load. Try a browser with WebGL turned on.'});
+</script>
+
+</body>
+</html>
